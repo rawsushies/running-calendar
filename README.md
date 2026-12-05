@@ -17,16 +17,18 @@ npm start        # serves at http://localhost:8080
 npm test         # unit tests for the totals
 ```
 
-Without Firebase, Calenderify runs in **demo mode** and saves data in your browser only.
+Running locally uses the same live Firebase database as the real site. To try things without touching real data, set `apiKey` back to `'PASTE_ME'` in `js/firebase-config.js`, and Calenderify switches to a demo mode that saves to your browser only.
 
-## Share it with your buddy (Firebase, free)
+## Firebase (already set up)
 
-1. Go to <https://console.firebase.google.com>, then **Add project**. Google Analytics isn't needed.
-2. In the project, click the **web icon `</>`** to add a web app. Copy the `firebaseConfig` it shows.
-3. Paste those values into `js/firebase-config.js`, replacing the `PASTE_ME` placeholders.
-4. **Build → Firestore Database → Create database**. Pick a region close to you, e.g. `asia-southeast2` (Jakarta), and start in *production mode*.
-5. In Firestore, open the **Rules** tab, paste the contents of [`firestore.rules`](firestore.rules), and click **Publish**.
-6. Commit and push. The first visit creates the race list and default names.
+Calenderify is connected to the Firebase project **`calenderify-run`**. Its Firestore database is in `asia-southeast2` (Jakarta), on the free Spark plan.
+The config lives in `js/firebase-config.js`. Firebase web keys are meant to be public, and access is controlled by `firestore.rules`.
+
+To change the rules, edit `firestore.rules`, then run:
+
+```bash
+npx firebase-tools deploy --only firestore
+```
 
 > Anyone with the link can view and edit, since there's no login. Keep the link between the two of you.
 
