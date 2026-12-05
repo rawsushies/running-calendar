@@ -738,7 +738,7 @@ function showNameStep() {
       <form class="form who-picker" id="name-form">
         <h2>What's your name?</h2>
         <p class="hint">${esc(nameOf(me === 'a' ? 'b' : 'a'))} will see this on every run you plan together.</p>
-        <label>Your name<input name="name" required maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="e.g. Sam"></label>
+        <label>Your name<input name="name" required maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"></label>
         <div class="actions"><span class="spacer"></span>
           <button type="button" class="btn btn-ghost" id="skip-name">Later</button>
           <button class="btn btn-primary">Let's run</button></div>
