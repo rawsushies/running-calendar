@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Calenderify</title>
+  <meta name="description" content="Plan runs together, count every km to race day.">
+  <meta name="theme-color" content="#14161a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2314161a'/><circle cx='24' cy='34' r='12' fill='%23ff6b35'/><circle cx='40' cy='34' r='12' fill='%232ab7a9' fill-opacity='.9'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+      <span class="brand-name">Calenderify</span>
+    </div>
+    <div class="whoami" role="group" aria-label="Who is using Calenderify">
+      <span class="whoami-label">I am</span>
+      <div class="seg" id="whoami"></div>
+    </div>
+    <button class="icon-btn" id="settings-btn" type="button" aria-label="Edit runner names" title="Edit runner names">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6Z"/></svg>
+    </button>
+  </header>
+
+  <main class="layout">
+    <section class="main-col">
+      <div id="inbox" class="inbox" aria-live="polite"></div>
+
+      <div class="month-head">
+        <h1 id="month-title" class="month-title"></h1>
+        <div class="month-nav">
+          <button class="icon-btn" id="prev-month" type="button" aria-label="Previous month">‹</button>
+          <button class="btn btn-ghost" id="today-btn" type="button">Today</button>
+          <button class="icon-btn" id="next-month" type="button" aria-label="Next month">›</button>
+        </div>
+      </div>
+
+      <div class="stats" id="month-stats"></div>
+
+      <div class="calendar" id="calendar" role="grid" aria-labelledby="month-title"></div>
+
+      <p class="legend">
+        <span><i class="dot dot-a"></i><span data-runner="a" data-suffix="'s proposal"></span></span>
+        <span><i class="dot dot-b"></i><span data-runner="b" data-suffix="'s proposal"></span></span>
+        <span><i class="dot dot-joint"></i>Together</span>
+        <span>✓ Done</span>
+      </p>
+    </section>
+
+    <aside class="side-col">
+      <div class="side-head">
+        <h2>Road to race day</h2>
+        <button class="btn btn-small" id="add-race-btn" type="button">+ Race</button>
+      </div>
+      <p class="side-sub">Every km we run together, added up until the gun goes off.</p>
+      <div id="races" class="races"></div>
+    </aside>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+
+  <dialog id="dialog" class="sheet"><div id="dialog-body"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
