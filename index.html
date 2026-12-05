@@ -22,6 +22,10 @@
       <span class="whoami-label">I am</span>
       <div class="seg" id="whoami"></div>
     </div>
+    <button class="icon-btn bell" id="bell-btn" type="button" aria-label="Activity">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z"/></svg>
+      <span class="bell-badge" id="bell-badge" hidden></span>
+    </button>
     <button class="icon-btn" id="settings-btn" type="button" aria-label="Edit runner names" title="Edit runner names">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.4-2.5a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5-2.1-1.6Z"/></svg>
     </button>
@@ -64,7 +68,7 @@
 
   <footer class="foot" id="foot"></footer>
 
-  <dialog id="dialog" class="sheet"><div id="dialog-body"></div></dialog>
+  <dialog id="dialog" class="sheet" tabindex="-1"><div id="dialog-body"></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="js/app.js"></script>

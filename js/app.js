@@ -42,6 +42,8 @@ function fmtKm(km) { return `${round1(km)} km`; }
 
 function toast(msg) {
   const t = $('#toast');
+  const host = dialog.open ? dialog : document.body;
+  if (t.parentElement !== host) host.appendChild(t);
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toast.timer);
@@ -61,7 +63,10 @@ async function act(fn, okMsg) {
 function openDialog(render) {
   openRender = render;
   render();
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) {
+    dialog.showModal();
+    dialog.focus({ preventScroll: true });
+  }
 }
 
 function closeDialog() {
@@ -92,44 +97,138 @@ $('#whoami').addEventListener('click', (e) => {
 
 /* ---------- inbox (counter-proposals waiting for me) ---------- */
 
-function renderInbox() {
-  const box = $('#inbox');
-  if (!me) { box.innerHTML = ''; return; }
-  const items = pendingCounters(data.runs, me);
-  const invites = data.runs.filter((r) => r.proposedBy !== me && !r.counterTo
-    && !(r.participants || []).includes(me) && r.date >= today());
-  const html = [];
-  for (const { counter, original } of items) {
-    html.push(`
-      <div class="notice notice-counter">
-        <div><strong>${esc(nameOf(counter.proposedBy))}</strong> can't make ${esc(fmtDate(original.date))}.
-          Suggested <strong>${esc(fmtDate(counter.date))}</strong> instead (${esc(fmtKm(runKm(counter)))}${counter.location ? ' · ' + esc(counter.location) : ''}).</div>
-        <div class="notice-actions">
-          <button class="btn btn-primary btn-small" data-accept="${counter.id}">Remove mine &amp; join</button>
-          <button class="btn btn-ghost btn-small" data-view="${counter.id}">View</button>
-        </div>
-      </div>`);
-  }
-  for (const r of invites.slice(0, 3)) {
-    html.push(`
-      <div class="notice">
-        <div><strong>${esc(nameOf(r.proposedBy))}</strong> wants to run ${esc(fmtKm(runKm(r)))} on <strong>${esc(fmtDate(r.date))}</strong>${r.location ? ' at ' + esc(r.location) : ''}.</div>
-        <div class="notice-actions">
-          <button class="btn btn-primary btn-small" data-join="${r.id}">Join</button>
-          <button class="btn btn-ghost btn-small" data-view="${r.id}">View</button>
-        </div>
-      </div>`);
-  }
-  box.innerHTML = html.join('');
+/** Everything waiting on `me`: date counter-proposals first, then invites to join. */
+function myActivity() {
+  if (!me) return { counters: [], invites: [] };
+  const counters = pendingCounters(data.runs, me);
+  // Runs I already answered with "suggest another date" are not waiting on me any more.
+  const answered = new Set(data.runs.filter((r) => r.proposedBy === me && r.counterTo).map((r) => r.counterTo));
+  const invites = data.runs
+    .filter((r) => r.proposedBy !== me && !r.counterTo && !isJoint(r) && !isDone(r) && !answered.has(r.id)
+      && !(r.participants || []).includes(me) && r.date >= today())
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return { counters, invites };
 }
 
-$('#inbox').addEventListener('click', (e) => {
-  const t = e.target.closest('button');
-  if (!t) return;
-  if (t.dataset.accept) acceptCounter(runById(t.dataset.accept));
-  if (t.dataset.join) joinRun(runById(t.dataset.join));
-  if (t.dataset.view) showRun(t.dataset.view);
-});
+function avatar(key, size = '') {
+  return `<span class="av av-${esc(key)} ${size}" aria-hidden="true">${esc(nameOf(key).slice(0, 1).toUpperCase())}</span>`;
+}
+
+function timeAgo(ms) {
+  if (!ms) return '';
+  const min = Math.round((Date.now() - ms) / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min}m ago`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  return d < 7 ? `${d}d ago` : new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function renderInbox() {
+  const box = $('#inbox');
+  const badge = $('#bell-badge');
+  const { counters, invites } = myActivity();
+  const n = counters.length + invites.length;
+  badge.hidden = n === 0;
+  badge.textContent = n > 9 ? '9+' : String(n);
+  $('#bell-btn').setAttribute('aria-label', n ? `Activity, ${n} waiting for you` : 'Activity');
+
+  if (!n) { box.innerHTML = ''; return; }
+  const who = (counters[0]?.counter || invites[0]).proposedBy;
+  let text;
+  if (counters.length) {
+    const { counter, original } = counters[0];
+    text = `<b>${esc(nameOf(who))}</b> can't do ${esc(fmtDate(original.date, { day: 'numeric', month: 'short' }))}, suggested <b>${esc(fmtDate(counter.date))}</b>`;
+  } else if (invites.length === 1) {
+    text = `<b>${esc(nameOf(who))}</b> invited you to ${esc(fmtKm(runKm(invites[0])))} on <b>${esc(fmtDate(invites[0].date))}</b>`;
+  } else {
+    const km = round1(invites.reduce((a, r) => a + runKm(r), 0));
+    text = `<b>${esc(nameOf(who))}</b> invited you to <b>${invites.length} runs</b> · ${km} km`;
+  }
+  const more = counters.length && invites.length ? `<span class="nudge-more">+${invites.length}</span>` : '';
+  box.innerHTML = `
+    <button type="button" class="nudge ${counters.length ? 'nudge-hot' : ''}" id="nudge">
+      ${avatar(who)}
+      <span class="nudge-text">${text}</span>
+      ${more}
+      <span class="nudge-cta">${counters.length ? 'Answer' : 'Review'}</span>
+    </button>`;
+}
+
+$('#inbox').addEventListener('click', (e) => { if (e.target.closest('#nudge')) showActivity(); });
+$('#bell-btn').addEventListener('click', () => showActivity());
+
+function showActivity() {
+  openDialog(() => {
+    const { counters, invites } = myActivity();
+    const byMonth = new Map();
+    invites.forEach((r) => {
+      const k = r.date.slice(0, 7);
+      if (!byMonth.has(k)) byMonth.set(k, []);
+      byMonth.get(k).push(r);
+    });
+
+    const counterRows = counters.map(({ counter, original }) => `
+      <li class="act-item act-hot">
+        ${avatar(counter.proposedBy, 'av-lg')}
+        <div class="act-body">
+          <p class="act-line"><b>${esc(nameOf(counter.proposedBy))}</b> can't make your ${esc(fmtDate(original.date))} run and suggested <b>${esc(fmtDate(counter.date))}</b> instead.</p>
+          <p class="act-meta">${esc(fmtKm(runKm(counter)))}${counter.location ? ' · ' + esc(counter.location) : ''} · ${esc(timeAgo(counter.createdAt))}</p>
+          <div class="act-actions">
+            <button type="button" class="btn btn-primary btn-small" data-accept="${counter.id}">Move to ${esc(fmtDate(counter.date, { day: 'numeric', month: 'short' }))}</button>
+            <button type="button" class="btn btn-small" data-view="${counter.id}">Details</button>
+          </div>
+        </div>
+      </li>`).join('');
+
+    const inviteGroups = [...byMonth].map(([k, runs]) => {
+      const label = new Date(k + '-01T00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      return `
+        <li class="act-group">
+          <div class="act-group-head"><span>${esc(label)}</span><span>${runs.length} · ${round1(runs.reduce((a, r) => a + runKm(r), 0))} km</span></div>
+          <ul class="act-rows">${runs.map((r) => `
+            <li class="act-row">
+              <button type="button" class="act-row-main" data-view="${r.id}">
+                <span class="act-date"><b>${esc(fmtDate(r.date, { day: 'numeric' }))}</b><small>${esc(fmtDate(r.date, { weekday: 'short' }))}</small></span>
+                <span class="act-row-text"><b>${esc(fmtKm(runKm(r)))}</b> ${esc(r.type || 'Run')}${r.time ? ` · ${esc(r.time)}` : ''}
+                  ${r.notes ? `<small>${esc(r.notes)}</small>` : ''}</span>
+              </button>
+              <button type="button" class="join-dot" data-join="${r.id}" aria-label="${esc(`Join ${fmtDate(r.date)} ${fmtKm(runKm(r))}`)}">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+              </button>
+            </li>`).join('')}</ul>
+        </li>`;
+    }).join('');
+
+    const inviter = invites[0]?.proposedBy;
+    dialogBody.innerHTML = `
+      <div class="form activity">
+        <div class="act-head">
+          <h2>Activity</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+        </div>
+        ${!counters.length && !invites.length ? `
+          <div class="act-empty"><span class="act-empty-icon" aria-hidden="true">🏁</span><p><b>You're all caught up</b></p><p class="hint">New invites and date changes from ${esc(nameOf(other(me || 'a')))} show up here.</p></div>` : ''}
+        ${counters.length ? `<p class="act-section">Needs your answer</p><ul class="act-list">${counterRows}</ul>` : ''}
+        ${invites.length ? `
+          <div class="act-invite-head">
+            ${avatar(inviter, 'av-lg')}
+            <div><p class="act-line"><b>${esc(nameOf(inviter))}</b> invited you to <b>${invites.length} run${invites.length === 1 ? '' : 's'}</b></p>
+              <p class="act-meta">Tap ✓ to join one, or join them all at once</p></div>
+          </div>
+          <ul class="act-list">${inviteGroups}</ul>
+          <div class="act-footer"><button type="button" class="btn btn-primary btn-block" id="join-all">Join all ${invites.length} · ${round1(invites.reduce((a, r) => a + runKm(r), 0))} km</button></div>` : ''}
+      </div>`;
+
+    dialogBody.querySelectorAll('[data-accept]').forEach((b) => { b.onclick = () => acceptCounter(runById(b.dataset.accept)); });
+    dialogBody.querySelectorAll('[data-join]').forEach((b) => {
+      b.onclick = () => { b.classList.add('joined'); joinRun(runById(b.dataset.join)); };
+    });
+    dialogBody.querySelectorAll('[data-view]').forEach((b) => { b.onclick = () => showRun(b.dataset.view); });
+    $('#join-all')?.addEventListener('click', () => runBulk('join', invites));
+  });
+}
 
 /* ---------- month ---------- */
 
