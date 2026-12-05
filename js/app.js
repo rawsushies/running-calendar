@@ -717,9 +717,44 @@ function showWhoPicker() {
         <button type="button" class="link-btn" id="rename-link">Change names</button>
       </div>`;
     dialogBody.querySelectorAll('[data-pick]').forEach((b) => {
-      b.onclick = () => { me = b.dataset.pick; localStorage.setItem(ME_KEY, me); closeDialog(); renderAll(); };
+      b.onclick = () => {
+        me = b.dataset.pick; localStorage.setItem(ME_KEY, me);
+        if (isPlaceholderName(nameOf(me))) { showNameStep(); return; }
+        closeDialog(); renderAll();
+      };
     });
     $('#rename-link').onclick = showSettings;
+  });
+}
+
+// Names like "runner 2", "Me" or "Friend" are slots waiting for a real name.
+const isPlaceholderName = (n) => /^(runner\s*\d+|me|friend)$/i.test(String(n).trim());
+
+// First open: let the person name their own slot, without touching the other one.
+function showNameStep() {
+  openDialog(() => {
+    if ($('#name-form')) return; // keep what they're typing when live data arrives
+    dialogBody.innerHTML = `
+      <form class="form who-picker" id="name-form">
+        <h2>What's your name?</h2>
+        <p class="hint">${esc(nameOf(me === 'a' ? 'b' : 'a'))} will see this on every run you plan together.</p>
+        <label>Your name<input name="name" required maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="e.g. Sam"></label>
+        <div class="actions"><span class="spacer"></span>
+          <button type="button" class="btn btn-ghost" id="skip-name">Later</button>
+          <button class="btn btn-primary">Let's run</button></div>
+      </form>`;
+    const f = $('#name-form');
+    f.querySelector('input').focus();
+    $('#skip-name').onclick = () => { closeDialog(); renderAll(); };
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const name = new FormData(f).get('name').trim();
+      if (!name) return;
+      const runners = [nameOf('a'), nameOf('b')];
+      runners[me === 'b' ? 1 : 0] = name;
+      closeDialog();
+      act(() => store.saveSettings({ runners }), `Hi ${name} 👋`);
+    };
   });
 }
 
@@ -770,7 +805,13 @@ async function boot() {
   $('#foot').innerHTML = store.mode === 'firebase'
     ? 'Synced live with Firebase'
     : 'Demo mode: saved in this browser only. Add your Firebase config to share with your running buddy.';
-  store.subscribe((snap) => { data = snap; renderAll(); });
+  let askedName = false;
+  store.subscribe((snap) => {
+    data = snap;
+    renderAll();
+    // Already picked a slot on this device, but it still has a placeholder name.
+    if (!askedName && me && !dialog.open && isPlaceholderName(nameOf(me))) { askedName = true; showNameStep(); }
+  });
   if (me !== 'a' && me !== 'b') { me = null; showWhoPicker(); }
 }
 
