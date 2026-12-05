@@ -31,6 +31,7 @@ test('monthTotals splits done and planned, ignores solo and other months', () =>
   assert.deepEqual(t.done, { runs: 1, km: 5 });
   assert.deepEqual(t.planned, { runs: 1, km: 8.5 });
   assert.deepEqual(t.all, { runs: 2, km: 13.5 });
+  assert.deepEqual(t.proposed, { runs: 1, km: 20 }); // solo proposal counted apart
 });
 
 test('raceTotals are cumulative up to and including race day, sorted by date', () => {

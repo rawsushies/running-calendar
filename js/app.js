@@ -137,16 +137,17 @@ function renderMonth() {
   $('#month-title').textContent = view.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   const t = monthTotals(data.runs, ym(view));
-  $('#month-stats').innerHTML = `
-    <div class="stat stat-done"><span class="stat-label">Ran together</span>
-      <span class="stat-num">${round1(t.done.km)}<small> km</small></span>
-      <span class="stat-sub">${t.done.runs} run${t.done.runs === 1 ? '' : 's'}</span></div>
-    <div class="stat stat-planned"><span class="stat-label">Planned together</span>
-      <span class="stat-num">${round1(t.planned.km)}<small> km</small></span>
-      <span class="stat-sub">${t.planned.runs} run${t.planned.runs === 1 ? '' : 's'}</span></div>
-    <div class="stat stat-total"><span class="stat-label">Month total</span>
-      <span class="stat-num">${round1(t.all.km)}<small> km</small></span>
-      <span class="stat-sub">${t.all.runs} run${t.all.runs === 1 ? '' : 's'}</span></div>`;
+  const card = (kind, cls, label, b, sub) => `
+    <button type="button" class="stat ${cls}" data-list="${kind}" aria-label="${esc(`${label}: ${round1(b.km)} km. Show runs`)}">
+      <span class="stat-label">${label}<span class="stat-go" aria-hidden="true">›</span></span>
+      <span class="stat-num">${round1(b.km)}<small> km</small></span>
+      <span class="stat-sub">${sub}</span></button>`;
+  const runs = (n) => `${n} run${n === 1 ? '' : 's'}`;
+  $('#month-stats').innerHTML =
+    card('done', 'stat-done', 'Ran together', t.done, runs(t.done.runs))
+    + card('planned', 'stat-planned', 'Planned together', t.planned, runs(t.planned.runs))
+    + card('proposed', 'stat-proposed', 'Proposed', t.proposed, `${t.proposed.runs} waiting to be joined`)
+    + card('all', 'stat-total', 'Month total', t.all, runs(t.all.runs));
 
   const first = view;
   const offset = (first.getDay() + 6) % 7; // Monday first
@@ -196,6 +197,133 @@ $('#calendar').addEventListener('keydown', (e) => {
   }
 });
 
+/* ---------- run lists (opened from the stat cards) ---------- */
+
+const LIST_TITLES = {
+  done: 'Ran together',
+  planned: 'Planned together',
+  proposed: 'Proposed runs',
+  all: 'All runs together',
+};
+
+function runCategory(r) {
+  if (!isJoint(r)) return isDone(r) ? null : 'proposed';
+  return isDone(r) ? 'done' : 'planned';
+}
+
+/** What a checkbox on this run would let `me` do, or null. */
+function bulkActionFor(r, kind) {
+  if (!me) return null;
+  const cat = runCategory(r);
+  if (cat === 'proposed') return r.proposedBy === me ? 'withdraw' : 'join';
+  if (cat === 'planned' && kind !== 'all' && r.date <= today()) return 'done';
+  return null;
+}
+
+$('#month-stats').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-list]');
+  if (b) showList(b.dataset.list);
+});
+
+function showList(kind) {
+  let scope = 'month'; // 'month' | 'upcoming'
+  const selected = new Set();
+
+  openDialog(() => {
+    const monthPrefix = ym(view) + '-';
+    const inScope = (r) => (scope === 'month' ? r.date.startsWith(monthPrefix) : r.date >= today());
+    const list = data.runs
+      .filter((r) => r.date && inScope(r))
+      .filter((r) => (kind === 'all' ? ['done', 'planned'].includes(runCategory(r)) : runCategory(r) === kind))
+      .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+
+    const ids = new Set(list.map((r) => r.id));
+    [...selected].forEach((id) => { if (!ids.has(id)) selected.delete(id); });
+    const selectable = list.filter((r) => bulkActionFor(r, kind));
+    const chosen = list.filter((r) => selected.has(r.id));
+    const count = (act) => chosen.filter((r) => bulkActionFor(r, kind) === act).length;
+    const totalKm = round1(list.reduce((a, r) => a + runKm(r), 0));
+    const monthName = view.toLocaleDateString('en-GB', { month: 'long' });
+
+    const rows = list.map((r) => {
+      const act = bulkActionFor(r, kind);
+      return `
+        <li class="list-row">
+          ${act ? `<input type="checkbox" class="list-check" data-sel="${r.id}" ${selected.has(r.id) ? 'checked' : ''}
+            aria-label="${esc(`Select ${fmtDate(r.date)} ${fmtKm(runKm(r))}`)}">` : '<span class="list-check-gap"></span>'}
+          <button type="button" class="list-main" data-open="${r.id}">
+            <span class="list-date"><strong>${esc(fmtDate(r.date, { weekday: 'short', day: 'numeric' }))}</strong><small>${esc(fmtDate(r.date, { month: 'short' }))}</small></span>
+            <span class="list-info">
+              <span class="list-title">${esc(fmtKm(runKm(r)))} · ${esc(r.type || 'Run')}${r.paceTarget ? ` · ${esc(r.paceTarget)}/km` : ''}</span>
+              <span class="list-sub">${esc([r.time, r.location].filter(Boolean).join(' · ') || '—')}${r.notes ? ` · ${esc(r.notes)}` : ''}</span>
+            </span>
+            <span class="pill ${isJoint(r) ? (isDone(r) ? 'pill-done' : 'pill-joint') : `runner-${esc(r.proposedBy)}`}">${isDone(r) ? '✓ Done' : isJoint(r) ? 'Together' : esc(nameOf(r.proposedBy))}</span>
+          </button>
+        </li>`;
+    }).join('');
+
+    const nJoin = count('join');
+    const nWithdraw = count('withdraw');
+    const nDone = count('done');
+    dialogBody.innerHTML = `
+      <div class="form list-dialog">
+        <h2>${LIST_TITLES[kind]}</h2>
+        <div class="seg seg-light" role="tablist" aria-label="Which runs">
+          <button type="button" role="tab" class="seg-btn ${scope === 'month' ? 'on' : ''}" aria-selected="${scope === 'month'}" data-scope="month">${esc(monthName)}</button>
+          <button type="button" role="tab" class="seg-btn ${scope === 'upcoming' ? 'on' : ''}" aria-selected="${scope === 'upcoming'}" data-scope="upcoming">All upcoming</button>
+        </div>
+        <p class="hint">${list.length ? `${list.length} run${list.length === 1 ? '' : 's'} · ${totalKm} km.` : 'No runs here yet.'}
+          ${kind === 'proposed' && selectable.length ? ' Tick runs to join or withdraw several at once.' : ''}
+          ${kind === 'planned' && selectable.length ? ' Tick past runs to mark them done.' : ''}</p>
+        ${selectable.length > 1 ? `<label class="check select-all"><input type="checkbox" id="select-all" ${chosen.length === selectable.length ? 'checked' : ''}> Select all (${selectable.length})</label>` : ''}
+        <ul class="run-list">${rows}</ul>
+        <div class="actions list-actions">
+          ${nJoin ? `<button type="button" class="btn btn-primary" data-bulk="join">Join ${nJoin} run${nJoin === 1 ? '' : 's'}</button>` : ''}
+          ${nDone ? `<button type="button" class="btn btn-primary" data-bulk="done">Mark ${nDone} as done</button>` : ''}
+          ${nWithdraw ? `<button type="button" class="btn btn-danger" data-bulk="withdraw">Withdraw ${nWithdraw}</button>` : ''}
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-ghost" data-close>Close</button>
+        </div>
+      </div>`;
+
+    dialogBody.querySelectorAll('[data-scope]').forEach((b) => {
+      b.onclick = () => { scope = b.dataset.scope; selected.clear(); openRender(); };
+    });
+    dialogBody.querySelectorAll('[data-sel]').forEach((c) => {
+      c.onchange = () => { c.checked ? selected.add(c.dataset.sel) : selected.delete(c.dataset.sel); openRender(); };
+    });
+    $('#select-all')?.addEventListener('change', (e) => {
+      selectable.forEach((r) => (e.target.checked ? selected.add(r.id) : selected.delete(r.id)));
+      openRender();
+    });
+    dialogBody.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => showRun(b.dataset.open); });
+    dialogBody.querySelectorAll('[data-bulk]').forEach((b) => {
+      b.onclick = () => {
+        const act = b.dataset.bulk;
+        const targets = chosen.filter((r) => bulkActionFor(r, kind) === act);
+        if (act === 'withdraw' && !confirm(`Withdraw ${targets.length} proposal${targets.length === 1 ? '' : 's'}?`)) return;
+        selected.clear();
+        runBulk(act, targets);
+      };
+    });
+  });
+}
+
+function runBulk(action, runs) {
+  const n = runs.length;
+  const plural = `${n} run${n === 1 ? '' : 's'}`;
+  if (action === 'join') {
+    act(() => Promise.all(runs.map((r) => store.updateRun(r.id, {
+      participants: Array.from(new Set([...(r.participants || []), me])),
+    }))), `Joined ${plural} 🤝`);
+  } else if (action === 'done') {
+    act(() => Promise.all(runs.map((r) => store.updateRun(r.id, { status: 'done', actualKm: Number(r.distanceKm) || null }))),
+      `${plural} marked done 🎉`);
+  } else if (action === 'withdraw') {
+    act(() => Promise.all(runs.map((r) => store.deleteRun(r.id))), `Withdrew ${plural}`);
+  }
+}
+
 $('#prev-month').onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderMonth(); };
 $('#next-month').onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderMonth(); };
 $('#today-btn').onclick = () => { view = startOfMonth(new Date()); renderMonth(); };
@@ -210,7 +338,7 @@ function renderRaces() {
     return;
   }
   const maxKm = Math.max(1, ...rows.map((r) => r.all.km));
-  $('#races').innerHTML = rows.map(({ race, done, planned, all }) => {
+  $('#races').innerHTML = rows.map(({ race, done, planned, proposed, all }) => {
     const days = daysBetween(todayISO, race.date);
     const when = days > 0 ? `${days} day${days === 1 ? '' : 's'} to go` : days === 0 ? 'Race day!' : 'Finished';
     const donePct = (done.km / maxKm) * 100;
@@ -228,7 +356,7 @@ function renderRaces() {
         <div class="bar" role="img" aria-label="${esc(`${fmtKm(done.km)} done, ${fmtKm(planned.km)} planned`)}">
           <span class="bar-done" style="width:${donePct}%"></span><span class="bar-plan" style="width:${planPct}%"></span>
         </div>
-        <div class="race-split"><span><i class="dot dot-joint"></i>${fmtKm(done.km)} done</span><span><i class="dot dot-plan"></i>${fmtKm(planned.km)} planned</span><span class="race-when">${when}</span></div>
+        <div class="race-split"><span><i class="dot dot-joint"></i>${fmtKm(done.km)} done</span><span><i class="dot dot-plan"></i>${fmtKm(planned.km)} planned</span>${proposed.km ? `<span><i class="dot dot-prop"></i>${fmtKm(proposed.km)} proposed</span>` : ''}<span class="race-when">${when}</span></div>
         <button type="button" class="link-btn" data-edit-race="${race.id}">Edit</button>
       </article>`;
   }).join('');
