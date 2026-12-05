@@ -7,11 +7,11 @@ const FB = 'https://www.gstatic.com/firebasejs/10.12.2';
 
 export const DEFAULT_SETTINGS = { runners: ['Me', 'Friend'] };
 
-// 2027 dates are placeholders until the organisers confirm them.
+// Only used to fill a brand-new database. Edit races in the app.
 export const SEED_RACES = [
-  { name: 'Jakim 2027', date: '2027-02-21', distance: 'Marathon', confirmed: false },
-  { name: 'JRF 2027', date: '2027-07-25', distance: 'Half marathon', confirmed: false },
-  { name: 'Bormar 2027', date: '2027-11-28', distance: 'Marathon', confirmed: false },
+  { name: 'Jakim 2027', date: '2027-06-13', distance: 'Marathon', confirmed: true },
+  { name: 'JRF 2027', date: '2027-10-23', distance: 'Half marathon', confirmed: true },
+  { name: 'ITRF 2027', date: '2027-11-07', distance: 'Trail run', confirmed: false },
 ];
 
 export function isFirebaseConfigured() {
