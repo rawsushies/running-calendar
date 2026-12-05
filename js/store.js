@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = { runners: ['Me', 'Friend'] };
 export const SEED_RACES = [
   { name: 'Jakim 2027', date: '2027-06-13', distance: 'Marathon', confirmed: true },
   { name: 'JRF 2027', date: '2027-10-23', distance: 'Half marathon', confirmed: true },
-  { name: 'ITRF 2027', date: '2027-11-28', distance: 'Trail run', confirmed: false },
+  { name: 'ITRF 2027', date: '2027-11-07', distance: 'Trail run', confirmed: false },
 ];
 
 export function isFirebaseConfigured() {
