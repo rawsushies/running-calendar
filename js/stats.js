@@ -94,3 +94,30 @@ export function toISO(date) {
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+/**
+ * Turn whatever was typed into a "m:ss" pace. Phone number pads have no ":" key, so
+ * accept "8", "8:30", "8.30", "8,30", "8 30", "8-30", "830" and "8.3" (→ 8:30).
+ * Returns '' for empty input and null when it can't be a pace.
+ */
+export function parsePace(input) {
+  const s = String(input ?? '').trim();
+  if (!s) return '';
+  let min;
+  let sec;
+  let m = s.match(/^(\d{1,2})\s*[:.,'\-\s]\s*(\d{1,2})$/);
+  if (m) {
+    min = Number(m[1]);
+    sec = Number(m[2].length === 1 ? m[2] + '0' : m[2]);
+  } else if ((m = s.match(/^(\d{1,2})$/))) {
+    min = Number(m[1]);
+    sec = 0;
+  } else if ((m = s.match(/^(\d{1,2})(\d{2})$/))) {
+    min = Number(m[1]);
+    sec = Number(m[2]);
+  } else {
+    return null;
+  }
+  if (min < 1 || min > 59 || sec > 59) return null;
+  return `${min}:${String(sec).padStart(2, '0')}`;
+}

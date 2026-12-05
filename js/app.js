@@ -1,6 +1,6 @@
 import { createStore } from './store.js';
 import {
-  isJoint, isDone, runKm, monthTotals, raceTotals, pendingCounters, daysBetween, toISO, round1,
+  isJoint, isDone, runKm, monthTotals, raceTotals, pendingCounters, daysBetween, toISO, round1, parsePace,
 } from './stats.js';
 
 const ME_KEY = 'calenderify:me';
@@ -404,7 +404,7 @@ function showRunForm(run) {
         </div>
         <div class="row">
           <label>Distance (km)<input type="number" name="distanceKm" required min="0.5" max="100" step="0.1" inputmode="decimal" value="${esc(run.distanceKm)}" placeholder="10"></label>
-          <label>Target pace (min/km)<input name="paceTarget" pattern="\\d{1,2}:[0-5]\\d" maxlength="5" inputmode="numeric" value="${esc(run.paceTarget)}" placeholder="6:30" title="Minutes:seconds per km, e.g. 6:30"></label>
+          <label>Target pace (min/km)<input name="paceTarget" maxlength="6" inputmode="decimal" autocomplete="off" value="${esc(run.paceTarget)}" placeholder="6:30 or 6.30"></label>
         </div>
         <div class="row">
           <label>Run type<select name="type">${RUN_TYPES.map((t) => `<option ${t === (run.type || 'Easy') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -416,15 +416,25 @@ function showRunForm(run) {
           <button class="btn btn-primary">${editing ? 'Save changes' : counterOf ? 'Send suggestion' : 'Propose run'}</button></div>
       </form>`;
     const f = $('#run-form');
+    const pace = f.paceTarget;
+    const checkPace = () => {
+      const p = parsePace(pace.value);
+      pace.setCustomValidity(p === null ? 'Type minutes and seconds per km, e.g. 6.30 or 630' : '');
+      return p;
+    };
+    pace.addEventListener('input', checkPace);
+    pace.addEventListener('blur', () => { const p = checkPace(); if (p) pace.value = p; });
     f.onsubmit = (e) => {
       e.preventDefault();
+      const paceValue = checkPace();
+      if (paceValue === null) { pace.reportValidity(); return; }
       const v = Object.fromEntries(new FormData(f));
       if (counterOf && v.date === counterOf.date) { toast('Pick a different date from the original'); return; }
       const payload = {
         date: v.date,
         time: v.time,
         distanceKm: Number(v.distanceKm),
-        paceTarget: v.paceTarget.trim(),
+        paceTarget: paceValue,
         type: v.type,
         location: v.location.trim(),
         notes: v.notes.trim(),

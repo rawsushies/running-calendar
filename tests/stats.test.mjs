@@ -70,3 +70,13 @@ test('daysBetween', () => {
   assert.equal(daysBetween('2026-12-05', '2026-12-18'), 13);
   assert.equal(daysBetween('2026-12-31', '2027-01-01'), 1);
 });
+
+test('parsePace accepts phone-keyboard friendly input', async () => {
+  const { parsePace } = await import('../js/stats.js');
+  for (const [inp, out] of [
+    ['8', '8:00'], ['8:30', '8:30'], ['8.30', '8:30'], ['8,30', '8:30'], ['8 30', '8:30'],
+    ['8-30', '8:30'], ['830', '8:30'], ['8.3', '8:30'], ['6:05', '6:05'], ['1015', '10:15'],
+    [' 7.45 ', '7:45'], ['', ''],
+  ]) assert.equal(parsePace(inp), out, `input "${inp}"`);
+  for (const bad of ['8:75', 'abc', '0', '8:3:0', '12345']) assert.equal(parsePace(bad), null, `input "${bad}"`);
+});
