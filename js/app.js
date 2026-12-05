@@ -144,6 +144,9 @@ function renderMonth() {
     <div class="stat stat-planned"><span class="stat-label">Planned together</span>
       <span class="stat-num">${round1(t.planned.km)}<small> km</small></span>
       <span class="stat-sub">${t.planned.runs} run${t.planned.runs === 1 ? '' : 's'}</span></div>
+    <div class="stat stat-proposed"><span class="stat-label">Proposed</span>
+      <span class="stat-num">${round1(t.proposed.km)}<small> km</small></span>
+      <span class="stat-sub">${t.proposed.runs} waiting to be joined</span></div>
     <div class="stat stat-total"><span class="stat-label">Month total</span>
       <span class="stat-num">${round1(t.all.km)}<small> km</small></span>
       <span class="stat-sub">${t.all.runs} run${t.all.runs === 1 ? '' : 's'}</span></div>`;
@@ -210,7 +213,7 @@ function renderRaces() {
     return;
   }
   const maxKm = Math.max(1, ...rows.map((r) => r.all.km));
-  $('#races').innerHTML = rows.map(({ race, done, planned, all }) => {
+  $('#races').innerHTML = rows.map(({ race, done, planned, proposed, all }) => {
     const days = daysBetween(todayISO, race.date);
     const when = days > 0 ? `${days} day${days === 1 ? '' : 's'} to go` : days === 0 ? 'Race day!' : 'Finished';
     const donePct = (done.km / maxKm) * 100;
@@ -228,7 +231,7 @@ function renderRaces() {
         <div class="bar" role="img" aria-label="${esc(`${fmtKm(done.km)} done, ${fmtKm(planned.km)} planned`)}">
           <span class="bar-done" style="width:${donePct}%"></span><span class="bar-plan" style="width:${planPct}%"></span>
         </div>
-        <div class="race-split"><span><i class="dot dot-joint"></i>${fmtKm(done.km)} done</span><span><i class="dot dot-plan"></i>${fmtKm(planned.km)} planned</span><span class="race-when">${when}</span></div>
+        <div class="race-split"><span><i class="dot dot-joint"></i>${fmtKm(done.km)} done</span><span><i class="dot dot-plan"></i>${fmtKm(planned.km)} planned</span>${proposed.km ? `<span><i class="dot dot-prop"></i>${fmtKm(proposed.km)} proposed</span>` : ''}<span class="race-when">${when}</span></div>
         <button type="button" class="link-btn" data-edit-race="${race.id}">Edit</button>
       </article>`;
   }).join('');

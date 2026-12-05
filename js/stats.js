@@ -30,17 +30,25 @@ export function round1(n) {
   return Math.round(n * 10) / 10;
 }
 
-/** Totals of joint runs split into done and planned. */
+/**
+ * Totals of joint runs split into done and planned, plus `proposed`:
+ * runs only one of you is in so far. Proposed runs are not part of `all`.
+ */
 export function totals(runs) {
   const done = emptyBucket();
   const planned = emptyBucket();
+  const proposed = emptyBucket();
   for (const run of runs) {
-    if (!isJoint(run)) continue;
+    if (!isJoint(run)) {
+      if (!isDone(run)) add(proposed, run);
+      continue;
+    }
     add(isDone(run) ? done : planned, run);
   }
   return {
     done,
     planned,
+    proposed,
     all: { runs: done.runs + planned.runs, km: round1(done.km + planned.km) },
   };
 }
