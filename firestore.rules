@@ -1,0 +1,37 @@
+rules_version = '2';
+// Calenderify: open to anyone with the link (no login), but only these
+// collections, with basic shape checks so junk can't be written.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function runner(v) { return v in ['a', 'b']; }
+
+    match /runs/{id} {
+      allow read: if true;
+      allow delete: if true;
+      allow create, update: if request.resource.data.date is string
+        && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && request.resource.data.distanceKm is number
+        && request.resource.data.distanceKm > 0
+        && request.resource.data.distanceKm <= 100
+        && runner(request.resource.data.proposedBy)
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() <= 2
+        && request.resource.data.status in ['planned', 'done'];
+    }
+
+    match /races/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.name is string
+        && request.resource.data.name.size() <= 60
+        && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && request.resource.data.confirmed is bool;
+    }
+
+    match /settings/main {
+      allow read: if true;
+      allow write: if request.resource.data.runners is list
+        && request.resource.data.runners.size() == 2;
+    }
+  }
+}
